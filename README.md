@@ -87,4 +87,4 @@ flutter run
 flutter test
 ```
 
-Flutter 3.50 (stable), Android apenas.
+Flutter 3.44.2 (stable, mesma versão do CI), Android apenas. Para subir para Flutter 3.50+, é preciso atualizar o Gradle para 9.3.1+ e o AGP para 9.1.1+.

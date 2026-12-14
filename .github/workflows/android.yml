@@ -15,7 +15,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  FLUTTER_VERSION: '3.50.3'
+  # Mesma versão usada localmente (.metadata). Flutter 3.50+ exige Gradle 9.3.1+ e AGP 9.1.1+.
+  FLUTTER_VERSION: '3.44.2'
 
 jobs:
   build:
