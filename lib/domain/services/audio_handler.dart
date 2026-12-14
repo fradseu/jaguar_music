@@ -1,84 +1,83 @@
+import 'dart:async';
+
 import 'package:audio_service/audio_service.dart';
-import 'package:just_audio/just_audio.dart';
 import 'package:home_widget/home_widget.dart';
+import 'package:just_audio/just_audio.dart';
+
 import '../../data/models/song_model.dart';
 
-class JaguarAudioHandler extends BaseAudioHandler {
+/// Handler único de áudio (criado uma única vez em AudioService.init no main).
+/// Publica o estado para a notificação de mídia, tela de bloqueio e widget.
+class JaguarAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   final AudioPlayer _player = AudioPlayer();
-  List<SongModel> _queue = [];
-  int? _currentIndex;
+  List<SongModel> _songs = [];
 
   JaguarAudioHandler() {
-    _init();
-  }
-
-  void _init() {
-    _player.playerStateStream.listen((state) {
-      _onPlayerStateChanged(state);
-      _updateHomeWidget();
-    });
-    _player.positionStream.listen(_onPositionChanged);
-    _player.durationStream.listen(_onDurationChanged);
-    _player.processingStateStream.listen(_onProcessingStateChanged);
+    _player.playbackEventStream.listen((_) => _broadcastState());
+    _player.playingStream.listen((_) => _updateHomeWidget());
     _player.currentIndexStream.listen((index) {
-      _currentIndex = index;
-      _updateMediaItem();
+      _publishMediaItem(index);
       _updateHomeWidget();
+    });
+    _player.processingStateStream.listen((state) {
+      if (state == ProcessingState.completed) {
+        _player.pause();
+        _player.seek(Duration.zero, index: 0);
+      }
     });
   }
 
-  void _onPlayerStateChanged(PlayerState state) {
-    playbackState.add(playbackState.value.copyWith(
-      playing: state.playing,
-      processingState: state.processingState == ProcessingState.completed
-          ? AudioProcessingState.completed
-          : AudioProcessingState.ready,
-    ));
+  // ---------------------------------------------------------------- estado
+
+  Stream<Duration> get positionStream => _player.positionStream;
+  Stream<Duration?> get durationStream => _player.durationStream;
+  Stream<bool> get playingStream => _player.playingStream;
+  Stream<int?> get currentIndexStream => _player.currentIndexStream;
+  Stream<bool> get shuffleStream => _player.shuffleModeEnabledStream;
+  Stream<LoopMode> get loopModeStream => _player.loopModeStream;
+
+  bool get isPlaying => _player.playing;
+  List<SongModel> get songQueue => List.unmodifiable(_songs);
+
+  SongModel? get currentSong {
+    final i = _player.currentIndex;
+    return i != null && i < _songs.length ? _songs[i] : null;
   }
 
-  void _onPositionChanged(Duration position) {
-    playbackState.add(playbackState.value.copyWith(
-      updatePosition: position,
-    ));
-  }
+  // ---------------------------------------------------------------- fila
 
-  void _onDurationChanged(Duration? duration) {
-    playbackState.add(playbackState.value.copyWith(
-      bufferedPosition: duration ?? Duration.zero,
-    ));
-  }
+  /// Substitui a fila e começa a tocar a partir de [initialIndex].
+  Future<void> playQueue(List<SongModel> songs, {int initialIndex = 0, bool shuffle = false}) async {
+    if (songs.isEmpty) return;
+    _songs = List.of(songs);
+    queue.add(_songs.map(_toMediaItem).toList());
 
-  void _onProcessingStateChanged(ProcessingState state) {
-    if (state == ProcessingState.completed) {
-      _player.seek(Duration.zero);
-      stop();
-    }
-  }
-
-  void _updateMediaItem() {
-    if (_currentIndex == null || _currentIndex! >= _queue.length) return;
-    final song = _queue[_currentIndex!];
-    mediaItem.add(MediaItem(
-      id: song.uri,
-      album: song.album,
-      title: song.title,
-      artist: song.artist,
-      duration: song.durationDuration,
-      artUri: song.albumArtPath != null ? Uri.tryParse(song.albumArtPath!) : null,
-    ));
-  }
-
-  void setQueue(List<SongModel> songs) {
-    _queue = songs;
-    _player.setAudioSource(
-      ConcatenatingAudioSource(
-        children: songs
-            .map((s) => AudioSource.uri(Uri.parse(s.uri), tag: s))
-            .toList(),
-      ),
+    await _player.setShuffleModeEnabled(shuffle);
+    await _player.setAudioSources(
+      _songs.map((s) => AudioSource.uri(Uri.parse(s.uri), tag: s)).toList(),
+      initialIndex: initialIndex.clamp(0, _songs.length - 1),
+      initialPosition: Duration.zero,
     );
-    mediaItem.add(const MediaItem(id: '', title: ''));
+    if (shuffle) await _player.shuffle();
+    _publishMediaItem(_player.currentIndex);
+    unawaited(_player.play());
   }
+
+  MediaItem _toMediaItem(SongModel s) => MediaItem(
+        id: s.uri,
+        title: s.title,
+        artist: s.displayArtist,
+        album: s.album,
+        duration: s.durationDuration,
+        extras: {'songId': s.id},
+      );
+
+  void _publishMediaItem(int? index) {
+    if (index == null || index >= _songs.length) return;
+    mediaItem.add(_toMediaItem(_songs[index]));
+  }
+
+  // ---------------------------------------------------------------- comandos
 
   @override
   Future<void> play() => _player.play();
@@ -93,21 +92,34 @@ class JaguarAudioHandler extends BaseAudioHandler {
   Future<void> skipToNext() => _player.seekToNext();
 
   @override
-  Future<void> skipToPrevious() => _player.seekToPrevious();
+  Future<void> skipToPrevious() async {
+    // Comportamento comum de players: volta ao início se já passou de 3s.
+    if (_player.position > const Duration(seconds: 3) || !_player.hasPrevious) {
+      await _player.seek(Duration.zero);
+    } else {
+      await _player.seekToPrevious();
+    }
+  }
+
+  @override
+  Future<void> skipToQueueItem(int index) async {
+    if (index < 0 || index >= _songs.length) return;
+    await _player.seek(Duration.zero, index: index);
+    await _player.play();
+  }
+
+  Future<void> seekRelative(Duration offset) async {
+    final duration = _player.duration ?? Duration.zero;
+    var target = _player.position + offset;
+    if (target < Duration.zero) target = Duration.zero;
+    if (duration > Duration.zero && target > duration) target = duration;
+    await _player.seek(target);
+  }
 
   @override
   Future<void> stop() async {
     await _player.stop();
-    await _player.seek(Duration.zero);
-  }
-
-  @override
-  Future<void> playMediaItem(MediaItem mediaItem) async {
-    final index = _queue.indexWhere((s) => s.uri == mediaItem.id);
-    if (index >= 0) {
-      await _player.seek(Duration.zero, index: index);
-      await _player.play();
-    }
+    await super.stop();
   }
 
   @override
@@ -121,41 +133,57 @@ class JaguarAudioHandler extends BaseAudioHandler {
       case AudioServiceRepeatMode.group:
         await _player.setLoopMode(LoopMode.all);
     }
-    super.setRepeatMode(repeatMode);
+    playbackState.add(playbackState.value.copyWith(repeatMode: repeatMode));
   }
 
   @override
   Future<void> setShuffleMode(AudioServiceShuffleMode shuffleMode) async {
-    await _player.setShuffleModeEnabled(shuffleMode == AudioServiceShuffleMode.all);
-    super.setShuffleMode(shuffleMode);
+    final enabled = shuffleMode != AudioServiceShuffleMode.none;
+    if (enabled) await _player.shuffle();
+    await _player.setShuffleModeEnabled(enabled);
+    playbackState.add(playbackState.value.copyWith(shuffleMode: shuffleMode));
   }
+
+  // ---------------------------------------------------------------- notificação
+
+  void _broadcastState() {
+    final playing = _player.playing;
+    playbackState.add(playbackState.value.copyWith(
+      controls: [
+        MediaControl.skipToPrevious,
+        if (playing) MediaControl.pause else MediaControl.play,
+        MediaControl.skipToNext,
+      ],
+      systemActions: const {
+        MediaAction.seek,
+        MediaAction.seekForward,
+        MediaAction.seekBackward,
+      },
+      androidCompactActionIndices: const [0, 1, 2],
+      processingState: const {
+        ProcessingState.idle: AudioProcessingState.idle,
+        ProcessingState.loading: AudioProcessingState.loading,
+        ProcessingState.buffering: AudioProcessingState.buffering,
+        ProcessingState.ready: AudioProcessingState.ready,
+        ProcessingState.completed: AudioProcessingState.completed,
+      }[_player.processingState]!,
+      playing: playing,
+      updatePosition: _player.position,
+      bufferedPosition: _player.bufferedPosition,
+      speed: _player.speed,
+      queueIndex: _player.currentIndex,
+    ));
+  }
+
+  // ---------------------------------------------------------------- widget
 
   void _updateHomeWidget() {
     final song = currentSong;
-    final isPlaying = _player.playing;
-
     HomeWidget.saveWidgetData('widget_song_title', song?.title ?? 'Nenhuma música');
-    HomeWidget.saveWidgetData('widget_artist', song?.artist ?? '');
-    HomeWidget.saveWidgetData('widget_is_playing', isPlaying);
-    HomeWidget.updateWidget(
-      androidName: 'JaguarWidgetProvider',
-      iOSName: null,
-    );
+    HomeWidget.saveWidgetData('widget_artist', song?.displayArtist ?? '');
+    HomeWidget.saveWidgetData('widget_is_playing', _player.playing);
+    HomeWidget.updateWidget(androidName: 'JaguarWidgetProvider');
   }
 
-  Stream<Duration> get positionStream => _player.positionStream;
-  Stream<Duration?> get durationStream => _player.durationStream;
-  Stream<bool> get playingStream => _player.playingStream;
-  Stream<int?> get currentIndexStream => _player.currentIndexStream;
-
-  SongModel? get currentSong =>
-      _currentIndex != null && _currentIndex! < _queue.length
-          ? _queue[_currentIndex!]
-          : null;
-
-  List<SongModel> get songQueue => _queue;
-
-  Future<void> dispose() async {
-    await _player.dispose();
-  }
+  Future<void> dispose() => _player.dispose();
 }

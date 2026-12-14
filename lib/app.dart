@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+
 import 'core/theme/app_theme.dart';
 import 'presentation/screens/home_screen.dart';
-import 'presentation/screens/now_playing_screen.dart';
 
 class JaguarMusicApp extends StatelessWidget {
   const JaguarMusicApp({super.key});
@@ -11,11 +11,10 @@ class JaguarMusicApp extends StatelessWidget {
     return MaterialApp(
       title: 'Jaguar Music',
       theme: AppTheme.darkTheme,
+      darkTheme: AppTheme.darkTheme,
+      themeMode: ThemeMode.dark,
       debugShowCheckedModeBanner: false,
       home: const HomeScreen(),
-      routes: {
-        '/now-playing': (_) => const NowPlayingScreen(),
-      },
     );
   }
 }

@@ -3,8 +3,9 @@ package com.example.jaguar_music
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.SharedPreferences
-import android.content.Intent
+import android.net.Uri
 import android.widget.RemoteViews
+import es.antonborri.home_widget.HomeWidgetBackgroundIntent
 import es.antonborri.home_widget.HomeWidgetProvider
 
 class JaguarWidgetProvider : HomeWidgetProvider() {
@@ -28,26 +29,20 @@ class JaguarWidgetProvider : HomeWidgetProvider() {
             val playIcon = if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play
             views.setImageViewResource(R.id.widget_play_pause, playIcon)
 
-            val prevIntent = Intent(context, JaguarWidgetProvider::class.java)
-            prevIntent.action = "es.antonborri.home_widget.CLICK"
-            prevIntent.data = android.net.Uri.parse("home_widget://prev")
-            views.setOnClickPendingIntent(R.id.widget_prev, android.app.PendingIntent.getBroadcast(
-                context, 0, prevIntent, android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT
-            ))
-
-            val playIntent = Intent(context, JaguarWidgetProvider::class.java)
-            playIntent.action = "es.antonborri.home_widget.CLICK"
-            playIntent.data = android.net.Uri.parse("home_widget://play_pause")
-            views.setOnClickPendingIntent(R.id.widget_play_pause, android.app.PendingIntent.getBroadcast(
-                context, 1, playIntent, android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT
-            ))
-
-            val nextIntent = Intent(context, JaguarWidgetProvider::class.java)
-            nextIntent.action = "es.antonborri.home_widget.CLICK"
-            nextIntent.data = android.net.Uri.parse("home_widget://next")
-            views.setOnClickPendingIntent(R.id.widget_next, android.app.PendingIntent.getBroadcast(
-                context, 2, nextIntent, android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT
-            ))
+            // Os cliques vão para o HomeWidgetBackgroundReceiver, que executa o
+            // callback Dart registrado (jaguarWidgetCallback).
+            views.setOnClickPendingIntent(
+                R.id.widget_prev,
+                HomeWidgetBackgroundIntent.getBroadcast(context, Uri.parse("home_widget://prev"))
+            )
+            views.setOnClickPendingIntent(
+                R.id.widget_play_pause,
+                HomeWidgetBackgroundIntent.getBroadcast(context, Uri.parse("home_widget://play_pause"))
+            )
+            views.setOnClickPendingIntent(
+                R.id.widget_next,
+                HomeWidgetBackgroundIntent.getBroadcast(context, Uri.parse("home_widget://next"))
+            )
 
             appWidgetManager.updateAppWidget(appWidgetId, views)
         }

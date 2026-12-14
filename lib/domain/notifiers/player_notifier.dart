@@ -1,140 +1,139 @@
 import 'dart:async';
+
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:home_widget/home_widget.dart';
+import 'package:just_audio/just_audio.dart';
+
 import '../../data/models/song_model.dart';
 import '../services/audio_handler.dart';
 import 'services_provider.dart';
 
-final playerProvider =
-    StateNotifierProvider<PlayerNotifier, AsyncValue<AudioHandlerState>>((ref) {
-  final handler = ref.watch(audioHandlerProvider);
-  return PlayerNotifier(handler);
+final playerProvider = StateNotifierProvider<PlayerNotifier, PlayerState>((ref) {
+  return PlayerNotifier(ref.watch(audioHandlerProvider));
 });
 
-class PlayerNotifier extends StateNotifier<AsyncValue<AudioHandlerState>> {
-  final JaguarAudioHandler _handler;
-  StreamSubscription? _positionSub;
-  StreamSubscription? _durationSub;
-  StreamSubscription? _playingSub;
-  Timer? _widgetActionTimer;
+/// Posição separada do estado principal para não redesenhar a tela inteira a cada tick.
+final positionProvider = StreamProvider<Duration>((ref) {
+  return ref.watch(audioHandlerProvider).positionStream;
+});
 
-  PlayerNotifier(this._handler)
-      : super(const AsyncValue.loading()) {
-    _init();
+class PlayerNotifier extends StateNotifier<PlayerState> {
+  PlayerNotifier(this._handler) : super(const PlayerState()) {
+    _subs.addAll([
+      _handler.playingStream.listen((p) => state = state.copyWith(isPlaying: p)),
+      _handler.durationStream.listen(
+        (d) => state = state.copyWith(duration: d ?? Duration.zero),
+      ),
+      _handler.currentIndexStream.listen(
+        (_) => state = state.copyWith(
+          currentSong: _handler.currentSong,
+          queue: _handler.songQueue,
+        ),
+      ),
+      _handler.shuffleStream.listen((s) => state = state.copyWith(shuffle: s)),
+      _handler.loopModeStream.listen((m) => state = state.copyWith(loopMode: m)),
+    ]);
     _startWidgetActionListener();
   }
 
-  void _init() {
-    _positionSub = _handler.positionStream.listen((pos) {
-      state = AsyncValue.data(state.valueOrNull?.copyWith(
-        position: pos,
-      ) ?? AudioHandlerState());
-    });
+  final JaguarAudioHandler _handler;
+  final List<StreamSubscription> _subs = [];
+  Timer? _widgetActionTimer;
 
-    _durationSub = _handler.durationStream.listen((dur) {
-      state = AsyncValue.data(state.valueOrNull?.copyWith(
-        duration: dur,
-      ) ?? AudioHandlerState());
-    });
-
-    _playingSub = _handler.playingStream.listen((playing) {
-      state = AsyncValue.data(state.valueOrNull?.copyWith(
-        isPlaying: playing,
-      ) ?? AudioHandlerState());
-    });
-
-    state = AsyncValue.data(AudioHandlerState());
-  }
-
+  /// Os botões do widget da tela inicial gravam a ação; aqui ela é executada.
   void _startWidgetActionListener() {
     _widgetActionTimer = Timer.periodic(const Duration(seconds: 1), (_) async {
       final action = await HomeWidget.getWidgetData<String>('widget_action');
-      if (action != null) {
-        switch (action) {
-          case 'play_pause':
-            togglePlayPause();
-          case 'next':
-            next();
-          case 'prev':
-            previous();
-        }
-        await HomeWidget.saveWidgetData<String>('widget_action', null);
+      if (action == null) return;
+      await HomeWidget.saveWidgetData<String>('widget_action', null);
+      switch (action) {
+        case 'play_pause':
+          togglePlayPause();
+        case 'next':
+          next();
+        case 'prev':
+          previous();
       }
     });
   }
 
-  void playSong(SongModel song, List<SongModel> queue) {
-    _handler.setQueue(queue);
-    _handler.playMediaItem(MediaItem(
-      id: song.uri,
-      album: song.album,
-      title: song.title,
-      artist: song.artist,
-      duration: song.durationDuration,
-    ));
-    state = AsyncValue.data(state.valueOrNull?.copyWith(
-      currentSong: song,
-      queue: queue,
-      isPlaying: true,
-    ) ?? AudioHandlerState(
-      currentSong: song,
-      queue: queue,
-      isPlaying: true,
-    ));
+  Future<void> playSong(SongModel song, List<SongModel> queue) async {
+    final index = queue.indexOf(song);
+    state = state.copyWith(currentSong: song, queue: queue);
+    await _handler.playQueue(queue, initialIndex: index < 0 ? 0 : index);
   }
 
-  void togglePlayPause() {
-    if (state.valueOrNull?.isPlaying ?? false) {
-      _handler.pause();
-    } else {
-      _handler.play();
-    }
+  Future<void> playAll(List<SongModel> songs, {bool shuffle = false}) async {
+    if (songs.isEmpty) return;
+    await _handler.playQueue(songs, shuffle: shuffle);
   }
 
+  void togglePlayPause() => state.isPlaying ? _handler.pause() : _handler.play();
   void next() => _handler.skipToNext();
   void previous() => _handler.skipToPrevious();
   void seek(Duration position) => _handler.seek(position);
+  void forward10() => _handler.seekRelative(const Duration(seconds: 10));
+  void rewind10() => _handler.seekRelative(const Duration(seconds: -10));
+  void playAt(int index) => _handler.skipToQueueItem(index);
   void stop() => _handler.stop();
+
+  void toggleShuffle() => _handler.setShuffleMode(
+        state.shuffle ? AudioServiceShuffleMode.none : AudioServiceShuffleMode.all,
+      );
+
+  /// Ciclo: sem repetição -> repetir todas -> repetir uma.
+  void cycleRepeat() {
+    final next = switch (state.loopMode) {
+      LoopMode.off => AudioServiceRepeatMode.all,
+      LoopMode.all => AudioServiceRepeatMode.one,
+      LoopMode.one => AudioServiceRepeatMode.none,
+    };
+    _handler.setRepeatMode(next);
+  }
 
   @override
   void dispose() {
-    _positionSub?.cancel();
-    _durationSub?.cancel();
-    _playingSub?.cancel();
+    for (final s in _subs) {
+      s.cancel();
+    }
     _widgetActionTimer?.cancel();
     super.dispose();
   }
 }
 
-class AudioHandlerState {
+class PlayerState {
   final SongModel? currentSong;
   final List<SongModel> queue;
   final bool isPlaying;
-  final Duration position;
   final Duration duration;
+  final bool shuffle;
+  final LoopMode loopMode;
 
-  AudioHandlerState({
+  const PlayerState({
     this.currentSong,
     this.queue = const [],
     this.isPlaying = false,
-    this.position = Duration.zero,
     this.duration = Duration.zero,
+    this.shuffle = false,
+    this.loopMode = LoopMode.off,
   });
 
-  AudioHandlerState copyWith({
+  PlayerState copyWith({
     SongModel? currentSong,
     List<SongModel>? queue,
     bool? isPlaying,
-    Duration? position,
     Duration? duration,
+    bool? shuffle,
+    LoopMode? loopMode,
   }) {
-    return AudioHandlerState(
+    return PlayerState(
       currentSong: currentSong ?? this.currentSong,
       queue: queue ?? this.queue,
       isPlaying: isPlaying ?? this.isPlaying,
-      position: position ?? this.position,
       duration: duration ?? this.duration,
+      shuffle: shuffle ?? this.shuffle,
+      loopMode: loopMode ?? this.loopMode,
     );
   }
 }

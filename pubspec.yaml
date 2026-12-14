@@ -35,10 +35,12 @@ dependencies:
   riverpod_annotation: ^2.6.1
   audio_service: ^0.18.13
   just_audio: ^0.10.5
-  on_audio_query: ^2.9.0
   hive_flutter: ^1.1.0
   permission_handler: ^11.3.1
   home_widget: ^0.9.3
+  http: ^1.7.0
+  path_provider: ^2.1.6
+  package_info_plus: ^10.2.2
 
 dev_dependencies:
   flutter_test:
