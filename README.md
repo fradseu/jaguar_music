@@ -77,6 +77,10 @@ git tag v1.1.0
 git push origin v1.1.0
 ```
 
+### APK de teste (pre-release)
+
+Em *Actions > Android APK > Run workflow*, preencha `tag_teste` (ex.: `v0.0.1-teste`). O APK é publicado como **pre-release** com link direto para baixar no celular. Também funciona com `git tag v0.0.2-teste && git push origin v0.0.2-teste`. Pre-releases podem sair sem o keystore e são ignoradas pelo auto update.
+
 O nome da versão vem da tag (`v1.1.0` → `1.1.0`). Os apps instalados verão a atualização na próxima abertura (ou em *Configurações > Verificar atualizações*).
 
 ## Desenvolvimento

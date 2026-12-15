@@ -6,6 +6,11 @@ on:
     tags: ['v*']
   pull_request:
   workflow_dispatch:
+    inputs:
+      tag_teste:
+        description: 'Publicar APK de teste como pre-release com esta tag (ex.: v0.0.1-teste). Vazio = só build.'
+        required: false
+        default: ''
 
 permissions:
   contents: write # necessário para publicar a Release com o APK
@@ -50,16 +55,30 @@ jobs:
       - name: Definir versão
         id: version
         shell: bash
+        env:
+          INPUT_TAG: ${{ github.event.inputs.tag_teste }}
         run: |
+          TAG=""
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+          elif [[ -n "${INPUT_TAG}" ]]; then
+            TAG="${INPUT_TAG}"
+          fi
+          if [[ -n "${TAG}" && ! "${TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$ ]]; then
+            echo "::error::Tag inválida: use o formato v1.2.3 ou v1.2.3-teste"
+            exit 1
+          fi
+          if [[ -n "${TAG}" ]]; then
             # v1.2.0 -> 1.2.0 ; v0.0.1-teste -> 0.0.1 (sufixo marca pre-release)
-            NAME="${GITHUB_REF_NAME#v}"
+            NAME="${TAG#v}"
             NAME="${NAME%%-*}"
           else
             NAME="$(grep -E '^version:' pubspec.yaml | sed -E 's/version:[[:space:]]*//; s/\+.*//')"
           fi
           # versionCode sempre crescente: o Android recusa instalar versionCode menor por cima.
           CODE="${{ github.run_number }}"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$([[ "${TAG}" == *-* ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
           echo "name=${NAME}" >> "$GITHUB_OUTPUT"
           echo "code=${CODE}" >> "$GITHUB_OUTPUT"
           echo "Versão ${NAME} (build ${CODE})"
@@ -75,7 +94,7 @@ jobs:
             echo "ANDROID_KEYSTORE_PATH=${RUNNER_TEMP}/release.jks" >> "$GITHUB_ENV"
             echo "signed=true" >> "$GITHUB_OUTPUT"
             echo "Keystore de release configurado."
-          elif [[ "${GITHUB_REF}" == refs/tags/v* && "${GITHUB_REF_NAME}" != *-* ]]; then
+          elif [[ -n "${{ steps.version.outputs.tag }}" && "${{ steps.version.outputs.prerelease }}" != "true" ]]; then
             echo "::error::Secret ANDROID_KEYSTORE_BASE64 ausente. Releases precisam da assinatura fixa para o auto update funcionar."
             exit 1
           else
@@ -97,8 +116,8 @@ jobs:
         id: apk
         shell: bash
         run: |
-          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
-            FILE="jaguar_music-${GITHUB_REF_NAME}.apk"
+          if [[ -n "${{ steps.version.outputs.tag }}" ]]; then
+            FILE="jaguar_music-${{ steps.version.outputs.tag }}.apk"
           else
             FILE="jaguar_music-v${{ steps.version.outputs.name }}.apk"
           fi
@@ -119,10 +138,12 @@ jobs:
           retention-days: 30
 
       - name: Publicar Release no GitHub
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: steps.version.outputs.tag != ''
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          target_commitish: ${{ github.sha }}
           files: ${{ steps.apk.outputs.file }}
           generate_release_notes: true
           # Tags com sufixo (ex.: v0.0.1-teste) viram pre-release: o auto update ignora.
-          prerelease: ${{ contains(github.ref_name, '-') }}
+          prerelease: ${{ steps.version.outputs.prerelease == 'true' }}
