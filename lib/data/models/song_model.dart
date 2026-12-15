@@ -12,8 +12,10 @@ class SongModel {
   final String? genre;
   final int? trackNumber;
   final int? year;
+  final int? dateAdded;
+  final int? size;
 
-  SongModel({
+  const SongModel({
     required this.id,
     required this.title,
     this.artist,
@@ -27,9 +29,36 @@ class SongModel {
     this.genre,
     this.trackNumber,
     this.year,
+    this.dateAdded,
+    this.size,
   });
 
   Duration get durationDuration => Duration(milliseconds: duration);
+
+  /// Pasta onde o arquivo está, ex.: /storage/emulated/0/Music
+  String get folder {
+    final i = data.lastIndexOf('/');
+    return i > 0 ? data.substring(0, i) : data;
+  }
+
+  String get displayArtist =>
+      (artist == null || artist!.trim().isEmpty) ? 'Artista desconhecido' : artist!;
+
+  factory SongModel.fromMap(Map<dynamic, dynamic> m) => SongModel(
+        id: (m['id'] as num).toInt(),
+        title: (m['title'] as String?) ?? 'Sem título',
+        artist: m['artist'] as String?,
+        artistId: (m['artistId'] as num?)?.toInt(),
+        album: m['album'] as String?,
+        albumId: (m['albumId'] as num?)?.toInt(),
+        duration: (m['duration'] as num?)?.toInt() ?? 0,
+        uri: m['uri'] as String,
+        data: m['data'] as String,
+        trackNumber: (m['trackNumber'] as num?)?.toInt(),
+        year: (m['year'] as num?)?.toInt(),
+        dateAdded: (m['dateAdded'] as num?)?.toInt(),
+        size: (m['size'] as num?)?.toInt(),
+      );
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -45,6 +74,8 @@ class SongModel {
         'genre': genre,
         'trackNumber': trackNumber,
         'year': year,
+        'dateAdded': dateAdded,
+        'size': size,
       };
 
   factory SongModel.fromJson(Map<String, dynamic> json) => SongModel(
@@ -61,5 +92,13 @@ class SongModel {
         genre: json['genre'] as String?,
         trackNumber: json['trackNumber'] as int?,
         year: json['year'] as int?,
+        dateAdded: json['dateAdded'] as int?,
+        size: json['size'] as int?,
       );
+
+  @override
+  bool operator ==(Object other) => other is SongModel && other.id == id;
+
+  @override
+  int get hashCode => id.hashCode;
 }

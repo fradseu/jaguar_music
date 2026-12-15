@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+
+import '../../core/theme/app_colors.dart';
 import '../../data/models/album_model.dart';
+import '../screens/song_collection_screen.dart';
 import 'cached_artwork.dart';
 
 class AlbumCard extends StatelessWidget {
@@ -10,22 +13,25 @@ class AlbumCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: () {
-        Navigator.pushNamed(
-          context,
-          '/album-detail',
-          arguments: album,
-        );
-      },
+      onTap: () => Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => SongCollectionScreen(
+          title: album.title,
+          subtitle: '${album.artist ?? 'Artista desconhecido'} • ${album.durationFormatted}',
+          songs: album.songs,
+        ),
+      )),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
-            child: CachedArtwork(
-              albumId: album.id,
-              width: double.infinity,
-              height: double.infinity,
-              borderRadius: 12,
+            child: LayoutBuilder(
+              builder: (_, c) => CachedArtwork(
+                songId: album.songs.isEmpty ? album.id : album.songs.first.id,
+                width: c.maxWidth,
+                height: c.maxHeight,
+                borderRadius: 20,
+                iconSize: 48,
+              ),
             ),
           ),
           const SizedBox(height: 8),
@@ -33,13 +39,13 @@ class AlbumCard extends StatelessWidget {
             album.title,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.bodyLarge,
+            style: const TextStyle(fontWeight: FontWeight.w700),
           ),
           Text(
-            album.artist ?? 'Desconhecido',
+            '${album.artist ?? 'Desconhecido'} • ${album.songCount}',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.bodySmall,
+            style: const TextStyle(color: AppColors.textTertiary, fontSize: 12.5),
           ),
         ],
       ),

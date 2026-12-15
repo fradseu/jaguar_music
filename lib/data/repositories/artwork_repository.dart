@@ -1,28 +1,34 @@
 import 'dart:typed_data';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import 'music_repository.dart';
 
 final artworkProvider = Provider<ArtworkRepository>((ref) {
-  final musicRepo = ref.watch(musicRepositoryProvider);
-  return ArtworkRepository(musicRepo);
+  return ArtworkRepository(ref.watch(musicRepositoryProvider));
 });
 
-final albumArtProvider = FutureProvider.family<Uint8List?, int>((ref, albumId) {
-  final repo = ref.watch(artworkProvider);
-  return repo.getAlbumArt(albumId);
+/// Capa da música (por id da música). Fica em cache enquanto houver widgets usando.
+final songArtProvider = FutureProvider.family<Uint8List?, int>((ref, songId) {
+  return ref.watch(artworkProvider).getArtwork(songId);
 });
 
 class ArtworkRepository {
-  final MusicRepository _musicRepository;
-  final Map<int, Uint8List?> _cache = {};
-
   ArtworkRepository(this._musicRepository);
 
-  Future<Uint8List?> getAlbumArt(int albumId) async {
-    if (_cache.containsKey(albumId)) return _cache[albumId];
+  final MusicRepository _musicRepository;
+  static const _maxEntries = 200;
+  final _cache = <int, Uint8List?>{};
 
-    final data = await _musicRepository.getAlbumArt(albumId);
-    _cache[albumId] = data;
+  Future<Uint8List?> getArtwork(int songId) async {
+    if (_cache.containsKey(songId)) {
+      final value = _cache.remove(songId);
+      _cache[songId] = value; // move para o fim (LRU simples)
+      return value;
+    }
+    final data = await _musicRepository.getArtwork(songId);
+    _cache[songId] = data;
+    if (_cache.length > _maxEntries) _cache.remove(_cache.keys.first);
     return data;
   }
 }
