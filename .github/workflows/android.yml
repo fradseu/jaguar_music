@@ -52,7 +52,9 @@ jobs:
         shell: bash
         run: |
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            # v1.2.0 -> 1.2.0 ; v0.0.1-teste -> 0.0.1 (sufixo marca pre-release)
             NAME="${GITHUB_REF_NAME#v}"
+            NAME="${NAME%%-*}"
           else
             NAME="$(grep -E '^version:' pubspec.yaml | sed -E 's/version:[[:space:]]*//; s/\+.*//')"
           fi
@@ -73,7 +75,7 @@ jobs:
             echo "ANDROID_KEYSTORE_PATH=${RUNNER_TEMP}/release.jks" >> "$GITHUB_ENV"
             echo "signed=true" >> "$GITHUB_OUTPUT"
             echo "Keystore de release configurado."
-          elif [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+          elif [[ "${GITHUB_REF}" == refs/tags/v* && "${GITHUB_REF_NAME}" != *-* ]]; then
             echo "::error::Secret ANDROID_KEYSTORE_BASE64 ausente. Releases precisam da assinatura fixa para o auto update funcionar."
             exit 1
           else
@@ -95,7 +97,11 @@ jobs:
         id: apk
         shell: bash
         run: |
-          FILE="jaguar_music-v${{ steps.version.outputs.name }}.apk"
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            FILE="jaguar_music-${GITHUB_REF_NAME}.apk"
+          else
+            FILE="jaguar_music-v${{ steps.version.outputs.name }}.apk"
+          fi
           mv build/app/outputs/flutter-apk/app-release.apk "${FILE}"
           echo "file=${FILE}" >> "$GITHUB_OUTPUT"
 
@@ -118,3 +124,5 @@ jobs:
         with:
           files: ${{ steps.apk.outputs.file }}
           generate_release_notes: true
+          # Tags com sufixo (ex.: v0.0.1-teste) viram pre-release: o auto update ignora.
+          prerelease: ${{ contains(github.ref_name, '-') }}
