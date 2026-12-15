@@ -88,8 +88,20 @@ jobs:
         shell: bash
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           if [[ -n "${ANDROID_KEYSTORE_BASE64}" ]]; then
+            # Com o keystore presente, os outros 3 secrets também são obrigatórios.
+            MISSING=""
+            [[ -z "${ANDROID_KEYSTORE_PASSWORD}" ]] && MISSING+=" ANDROID_KEYSTORE_PASSWORD"
+            [[ -z "${ANDROID_KEY_ALIAS}" ]] && MISSING+=" ANDROID_KEY_ALIAS"
+            [[ -z "${ANDROID_KEY_PASSWORD}" ]] && MISSING+=" ANDROID_KEY_PASSWORD"
+            if [[ -n "${MISSING}" ]]; then
+              echo "::error::Secrets ausentes:${MISSING}. Crie em Settings > Secrets and variables > Actions > Repository secrets."
+              exit 1
+            fi
             echo "${ANDROID_KEYSTORE_BASE64}" | base64 --decode > "${RUNNER_TEMP}/release.jks"
             echo "ANDROID_KEYSTORE_PATH=${RUNNER_TEMP}/release.jks" >> "$GITHUB_ENV"
             echo "signed=true" >> "$GITHUB_OUTPUT"
