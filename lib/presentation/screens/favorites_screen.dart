@@ -14,6 +14,7 @@ class FavoritesScreen extends ConsumerWidget {
     final songs = ref.watch(favoriteSongsProvider);
     return SongListView(
       songs: songs,
+      orderKey: 'favorites',
       empty: const Center(
         child: Padding(
           padding: EdgeInsets.all(32),

@@ -14,11 +14,15 @@ class SongCollectionScreen extends ConsumerWidget {
   final String? subtitle;
   final List<SongModel> Function(LibraryState library) select;
 
+  /// Chave da ordem manual desta lista (ex.: `folder:<caminho>`).
+  final String? orderKey;
+
   const SongCollectionScreen({
     super.key,
     required this.title,
     this.subtitle,
     required this.select,
+    this.orderKey,
   });
 
   @override
@@ -42,7 +46,7 @@ class SongCollectionScreen extends ConsumerWidget {
       ),
       body: Stack(
         children: [
-          SongListView(songs: songs),
+          SongListView(songs: songs, orderKey: orderKey),
           const Align(alignment: Alignment.bottomCenter, child: SafeArea(child: MiniPlayer())),
         ],
       ),
