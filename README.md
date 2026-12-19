@@ -66,7 +66,7 @@ Sem keystore, o build release usa a chave de debug (serve só para testes).
 O workflow `.github/workflows/android.yml` roda em todo push na `main`, em pull requests e em tags `v*`:
 
 1. `flutter analyze` e `flutter test`;
-2. build do APK release assinado (o `versionCode` é o número da execução, sempre crescente);
+2. build do APK release assinado (o `versionCode` é a data/hora UTC no formato yyMMddHH, sempre crescente);
 3. APK disponível como *artifact* da execução;
 4. em tags `v*`, cria uma **Release** no GitHub com o APK anexado.
 
@@ -82,6 +82,23 @@ git push origin v1.1.0
 Em *Actions > Android APK > Run workflow*, preencha `tag_teste` (ex.: `v0.0.1-teste`). O APK é publicado como **pre-release** com link direto para baixar no celular. Também funciona com `git tag v0.0.2-teste && git push origin v0.0.2-teste`. Pre-releases podem sair sem o keystore e são ignoradas pelo auto update.
 
 O nome da versão vem da tag (`v1.1.0` → `1.1.0`). Os apps instalados verão a atualização na próxima abertura (ou em *Configurações > Verificar atualizações*).
+
+### Publicar sem GitHub Actions (pelo PC)
+
+Como o repositório é público, o Actions não gasta a cota de minutos. Se mesmo assim ele estiver indisponível, dá para publicar do PC:
+
+```powershell
+.\scripts\release.ps1 -Versao 1.0.3
+```
+
+O script roda os testes, gera o APK assinado com `android\key.properties`, cria a tag e a Release (via GitHub CLI) e mostra o link direto do APK.
+
+## Gerenciar músicas
+
+- **Playlist:** segure a alça ≡ para reordenar, deslize para a esquerda para remover (com "Desfazer"), lápis no topo para renomear.
+- **Arquivos:** no menu ⋮ de uma música: renomear arquivo, mover para pasta (inclusive criar uma nova dentro de Music) e excluir do aparelho.
+- **Seleção múltipla:** segure uma música para selecionar várias e mandar para playlist, mover ou excluir de uma vez.
+- O Android 11+ mostra uma confirmação do sistema antes de alterar ou apagar arquivos. Por regra do Android, músicas só podem ser movidas para pastas dentro de Music, Podcasts, Audiobooks, Ringtones, Notifications, Alarms e Recordings.
 
 ## Desenvolvimento
 

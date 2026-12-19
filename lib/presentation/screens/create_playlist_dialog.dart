@@ -45,10 +45,10 @@ class _CreatePlaylistDialogState extends ConsumerState<CreatePlaylistDialog> {
     );
   }
 
-  void _create() {
+  Future<void> _create() async {
     final name = _nameController.text.trim();
     if (name.isEmpty) return;
-    ref.read(playlistProvider.notifier).createPlaylist(name, null);
-    Navigator.pop(context);
+    final id = await ref.read(playlistProvider.notifier).createPlaylist(name, null);
+    if (mounted) Navigator.pop(context, id);
   }
 }

@@ -50,6 +50,26 @@ class LibraryNotifier extends StateNotifier<AsyncValue<LibraryState>> {
     return count;
   }
 
+  // ---------------------------------------------------------- arquivos
+
+  Future<bool> deleteSongs(List<int> ids) => _afterFileOp(_repository.deleteSongs(ids));
+
+  Future<bool> renameSong(int id, String newName) =>
+      _afterFileOp(_repository.renameSong(id, newName));
+
+  Future<bool> moveSongs(List<int> ids, String relativePath) =>
+      _afterFileOp(_repository.moveSongs(ids, relativePath));
+
+  Future<bool> _afterFileOp(Future<bool> op) async {
+    final done = await op;
+    if (done) {
+      // O MediaStore leva um instante para refletir a mudança.
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+      await loadLibrary(requestPermission: false);
+    }
+    return done;
+  }
+
   Future<void> setFolderIncluded(String folder, bool included) async {
     await _repository.setFolderIncluded(folder, included);
     await _rebuild();

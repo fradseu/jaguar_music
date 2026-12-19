@@ -5,16 +5,18 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../models/song_model.dart';
+import '../sources/file_ops_source.dart';
 import '../sources/media_store_source.dart';
 
 final musicRepositoryProvider = Provider<MusicRepository>((ref) {
-  return MusicRepository(MediaStoreSource());
+  return MusicRepository(MediaStoreSource(), FileOpsSource());
 });
 
 class MusicRepository {
-  MusicRepository(this._source);
+  MusicRepository(this._source, this._files);
 
   final MediaStoreSource _source;
+  final FileOpsSource _files;
 
   static const _settingsBox = 'settings';
   static const _excludedKey = 'excludedFolders';
@@ -67,6 +69,26 @@ class MusicRepository {
   Future<List<SongModel>> queryAllSongs() => _source.querySongs();
 
   Future<int> scanFolders(List<String> folders) => _source.scanPaths(folders);
+
+  /// Até o Android 9 é preciso a permissão de escrita; no 10+ o sistema pede confirmação.
+  Future<void> _ensureWritePermission() async {
+    if (!await Permission.storage.isGranted) await Permission.storage.request();
+  }
+
+  Future<bool> deleteSongs(List<int> ids) async {
+    await _ensureWritePermission();
+    return _files.delete(ids);
+  }
+
+  Future<bool> renameSong(int id, String newName) async {
+    await _ensureWritePermission();
+    return _files.rename(id, newName);
+  }
+
+  Future<bool> moveSongs(List<int> ids, String relativePath) async {
+    await _ensureWritePermission();
+    return _files.move(ids, relativePath);
+  }
 
   Future<Uint8List?> getArtwork(int songId, {int size = 300}) =>
       _source.getArtwork(songId, size: size);

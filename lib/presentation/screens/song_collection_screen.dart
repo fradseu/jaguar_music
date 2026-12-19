@@ -1,25 +1,31 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/models/song_model.dart';
+import '../../domain/notifiers/library_notifier.dart';
 import '../widgets/gradient_scaffold.dart';
 import '../widgets/mini_player.dart';
 import '../widgets/song_list_view.dart';
 
-/// Tela genérica para uma pasta, álbum ou playlist.
-class SongCollectionScreen extends StatelessWidget {
+/// Tela genérica para uma pasta ou álbum. As músicas são lidas da biblioteca a
+/// cada mudança, então renomear, mover ou excluir aparece na hora.
+class SongCollectionScreen extends ConsumerWidget {
   final String title;
   final String? subtitle;
-  final List<SongModel> songs;
+  final List<SongModel> Function(LibraryState library) select;
 
   const SongCollectionScreen({
     super.key,
     required this.title,
     this.subtitle,
-    required this.songs,
+    required this.select,
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final library = ref.watch(libraryProvider).valueOrNull;
+    final songs = library == null ? const <SongModel>[] : select(library);
+
     return GradientScaffold(
       appBar: AppBar(
         title: Column(

@@ -104,3 +104,39 @@ class LibraryUtils {
     return buffer.toString();
   }
 }
+
+/// Regras para mover músicas entre pastas (MediaStore só aceita estas raízes para áudio).
+class FolderUtils {
+  FolderUtils._();
+
+  static const storageRoot = '/storage/emulated/0';
+  static const audioRoots = [
+    'Music',
+    'Podcasts',
+    'Audiobooks',
+    'Ringtones',
+    'Notifications',
+    'Alarms',
+    'Recordings',
+  ];
+
+  /// /storage/emulated/0/Music/Rock -> "Music/Rock/" (null se fora do armazenamento interno).
+  static String? toRelativePath(String absoluteFolder) {
+    if (!absoluteFolder.startsWith('$storageRoot/')) return null;
+    final rel = absoluteFolder.substring(storageRoot.length + 1);
+    return rel.endsWith('/') ? rel : '$rel/';
+  }
+
+  /// Pastas aceitas como destino ao mover (raiz de áudio padrão do Android).
+  static bool isValidDestination(String absoluteFolder) {
+    final rel = toRelativePath(absoluteFolder);
+    if (rel == null) return false;
+    return audioRoots.contains(rel.split('/').first);
+  }
+
+  /// Nome digitado pelo usuário -> caminho dentro de Music.
+  static String newFolderUnderMusic(String name) {
+    final clean = name.trim().replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
+    return 'Music/$clean/';
+  }
+}

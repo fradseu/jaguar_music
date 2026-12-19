@@ -2,10 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_colors.dart';
-import '../../domain/notifiers/library_notifier.dart';
 import '../../domain/notifiers/playlist_notifier.dart';
 import 'create_playlist_dialog.dart';
-import 'song_collection_screen.dart';
+import 'playlist_detail_screen.dart';
 
 /// Aba "Playlists".
 class PlaylistScreen extends ConsumerWidget {
@@ -63,17 +62,9 @@ class PlaylistScreen extends ConsumerWidget {
                 icon: const Icon(Icons.delete_outline_rounded, color: AppColors.textTertiary),
                 onPressed: () => _confirmDelete(context, ref, p.id, p.name),
               ),
-              onTap: () {
-                final songs = ref.read(libraryProvider).valueOrNull?.songs ?? const [];
-                final byId = {for (final s in songs) s.id: s};
-                Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => SongCollectionScreen(
-                    title: p.name,
-                    subtitle: 'Playlist',
-                    songs: [for (final id in p.songIds) ?byId[id]],
-                  ),
-                ));
-              },
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => PlaylistDetailScreen(playlistId: p.id),
+              )),
             ),
         ],
       ),
