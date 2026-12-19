@@ -17,7 +17,8 @@ class AlbumCard extends StatelessWidget {
         builder: (_) => SongCollectionScreen(
           title: album.title,
           subtitle: '${album.artist ?? 'Artista desconhecido'} • ${album.durationFormatted}',
-          songs: album.songs,
+          select: (l) =>
+              l.albums.where((a) => a.id == album.id).firstOrNull?.songs ?? const [],
         ),
       )),
       child: Column(

@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jaguar_music/core/utils/library_utils.dart';
 import 'package:jaguar_music/core/utils/version_utils.dart';
 import 'package:jaguar_music/data/models/song_model.dart';
+import 'package:jaguar_music/domain/notifiers/playlist_notifier.dart';
 import 'package:jaguar_music/domain/services/update_service.dart';
 
 SongModel song(int id, String title, String path, {int seconds = 180, String? artist}) => SongModel(
@@ -102,6 +103,31 @@ void main() {
       final albums = LibraryUtils.groupAlbums(songs);
       expect(albums.length, 2);
       expect(albums.fold<int>(0, (n, a) => n + a.songCount), 4);
+    });
+  });
+
+  group('reorderList (arrastar e soltar)', () {
+    test('move para baixo e para cima', () {
+      expect(reorderList([1, 2, 3, 4], 0, 2), [2, 3, 1, 4]);
+      expect(reorderList([1, 2, 3, 4], 3, 0), [4, 1, 2, 3]);
+      expect(reorderList([1, 2, 3], 1, 1), [1, 2, 3]);
+    });
+  });
+
+  group('FolderUtils', () {
+    test('converte caminho absoluto em relativo', () {
+      expect(FolderUtils.toRelativePath('/storage/emulated/0/Music/Rock'), 'Music/Rock/');
+      expect(FolderUtils.toRelativePath('/storage/1234-ABCD/Music'), isNull);
+    });
+
+    test('só aceita destinos dentro das pastas de áudio do Android', () {
+      expect(FolderUtils.isValidDestination('/storage/emulated/0/Music/Rock'), isTrue);
+      expect(FolderUtils.isValidDestination('/storage/emulated/0/Download'), isFalse);
+      expect(FolderUtils.isValidDestination('/storage/emulated/0/WhatsApp/Media'), isFalse);
+    });
+
+    test('nova pasta fica dentro de Music e sem caracteres inválidos', () {
+      expect(FolderUtils.newFolderUnderMusic(' Forró/Antigo '), 'Music/Forró_Antigo/');
     });
   });
 }

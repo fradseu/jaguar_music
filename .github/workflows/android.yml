@@ -76,7 +76,9 @@ jobs:
             NAME="$(grep -E '^version:' pubspec.yaml | sed -E 's/version:[[:space:]]*//; s/\+.*//')"
           fi
           # versionCode sempre crescente: o Android recusa instalar versionCode menor por cima.
-          CODE="${{ github.run_number }}"
+          # Mesmo esquema do scripts/release.ps1 (data/hora UTC), para que builds do
+          # PC e do Actions possam se atualizar entre si.
+          CODE="$(date -u +%y%m%d%H)"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "prerelease=$([[ "${TAG}" == *-* ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
           echo "name=${NAME}" >> "$GITHUB_OUTPUT"

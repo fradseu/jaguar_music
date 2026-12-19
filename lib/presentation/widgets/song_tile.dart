@@ -14,7 +14,25 @@ class SongTile extends ConsumerWidget {
   final SongModel song;
   final VoidCallback? onTap;
 
-  const SongTile({super.key, required this.song, this.onTap});
+  /// Se informado, substitui o padrão (abrir o menu de opções).
+  final VoidCallback? onLongPress;
+
+  /// Modo de seleção múltipla: mostra a marcação e esconde o menu.
+  final bool selectionMode;
+  final bool selected;
+
+  /// Widget no fim da linha no lugar do menu (ex.: alça de arrastar).
+  final Widget? trailing;
+
+  const SongTile({
+    super.key,
+    required this.song,
+    this.onTap,
+    this.onLongPress,
+    this.selectionMode = false,
+    this.selected = false,
+    this.trailing,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -26,12 +44,16 @@ class SongTile extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
       child: Material(
-        color: isCurrent ? AppColors.glass : Colors.transparent,
+        color: selected
+            ? AppColors.primary.withValues(alpha: 0.16)
+            : isCurrent
+                ? AppColors.glass
+                : Colors.transparent,
         borderRadius: BorderRadius.circular(18),
         child: InkWell(
           borderRadius: BorderRadius.circular(18),
           onTap: onTap,
-          onLongPress: () => showSongOptions(context, song),
+          onLongPress: onLongPress ?? () => showSongOptions(context, song),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(8, 8, 0, 8),
             child: Row(
@@ -40,7 +62,21 @@ class SongTile extends ConsumerWidget {
                   alignment: Alignment.center,
                   children: [
                     CachedArtwork(songId: song.id, width: 52, height: 52, borderRadius: 14),
-                    if (isCurrent)
+                    if (selectionMode)
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 150),
+                        width: 52,
+                        height: 52,
+                        decoration: BoxDecoration(
+                          color: selected ? AppColors.primary.withValues(alpha: 0.85) : Colors.black45,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Icon(
+                          selected ? Icons.check_rounded : Icons.circle_outlined,
+                          color: selected ? Colors.black : Colors.white70,
+                        ),
+                      )
+                    else if (isCurrent)
                       Container(
                         width: 52,
                         height: 52,
@@ -87,10 +123,15 @@ class SongTile extends ConsumerWidget {
                     ],
                   ),
                 ),
-                IconButton(
-                  icon: const Icon(Icons.more_vert_rounded, color: AppColors.textTertiary),
-                  onPressed: () => showSongOptions(context, song),
-                ),
+                if (trailing != null)
+                  trailing!
+                else if (selectionMode)
+                  const SizedBox(width: 12)
+                else
+                  IconButton(
+                    icon: const Icon(Icons.more_vert_rounded, color: AppColors.textTertiary),
+                    onPressed: () => showSongOptions(context, song),
+                  ),
               ],
             ),
           ),

@@ -49,4 +49,31 @@ class PlaylistRepository {
     );
     await box.put(playlistId, jsonEncode(updated.toJson()));
   }
+
+  Future<PlaylistModel?> _get(String id) async {
+    final json = (await _playlistBox).get(id);
+    return json == null ? null : PlaylistModel.fromJson(jsonDecode(json));
+  }
+
+  Future<void> addSongsToPlaylist(String playlistId, List<int> songIds) async {
+    final playlist = await _get(playlistId);
+    if (playlist == null) return;
+    final ids = [...playlist.songIds];
+    for (final id in songIds) {
+      if (!ids.contains(id)) ids.add(id);
+    }
+    await savePlaylist(playlist.copyWith(songIds: ids));
+  }
+
+  Future<void> setSongOrder(String playlistId, List<int> songIds) async {
+    final playlist = await _get(playlistId);
+    if (playlist == null) return;
+    await savePlaylist(playlist.copyWith(songIds: songIds));
+  }
+
+  Future<void> renamePlaylist(String playlistId, String name) async {
+    final playlist = await _get(playlistId);
+    if (playlist == null) return;
+    await savePlaylist(playlist.copyWith(name: name));
+  }
 }

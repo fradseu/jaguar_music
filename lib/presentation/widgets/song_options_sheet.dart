@@ -4,27 +4,38 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_colors.dart';
 import '../../data/models/song_model.dart';
 import '../../domain/notifiers/favorites_notifier.dart';
-import '../../domain/notifiers/playlist_notifier.dart';
 import 'cached_artwork.dart';
+import 'song_actions.dart';
 
 Future<void> showSongOptions(BuildContext context, SongModel song) {
   return showModalBottomSheet(
     context: context,
-    builder: (_) => _SongOptionsSheet(song: song),
+    isScrollControlled: true,
+    builder: (_) => _SongOptionsSheet(song: song, parentContext: context),
   );
 }
 
 class _SongOptionsSheet extends ConsumerWidget {
   final SongModel song;
 
-  const _SongOptionsSheet({required this.song});
+  /// Contexto da tela de origem: as ações abrem diálogos depois que a folha fecha.
+  final BuildContext parentContext;
+
+  const _SongOptionsSheet({required this.song, required this.parentContext});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isFavorite = ref.watch(favoritesProvider.select((f) => f.contains(song.id)));
 
+    final container = ProviderScope.containerOf(context, listen: false);
+
+    void then(Future<void> Function(BuildContext) action) {
+      Navigator.pop(context);
+      if (parentContext.mounted) action(parentContext);
+    }
+
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -50,54 +61,30 @@ class _SongOptionsSheet extends ConsumerWidget {
             ListTile(
               leading: const Icon(Icons.playlist_add_rounded),
               title: const Text('Adicionar à playlist'),
-              onTap: () async {
-                Navigator.pop(context);
-                await _pickPlaylist(context, ref);
-              },
+              onTap: () => then((c) => SongActions.addToPlaylist(c, container, [song])),
+            ),
+            const Divider(color: AppColors.glassBorder),
+            ListTile(
+              leading: const Icon(Icons.drive_file_rename_outline_rounded),
+              title: const Text('Renomear arquivo'),
+              onTap: () => then((c) => SongActions.rename(c, container, song)),
             ),
             ListTile(
-              leading: const Icon(Icons.folder_outlined),
-              title: const Text('Local do arquivo'),
+              leading: const Icon(Icons.drive_file_move_rounded),
+              title: const Text('Mover para pasta'),
               subtitle: Text(
-                song.data,
+                song.folder.replaceFirst(RegExp(r'^/storage/emulated/0'), 'Armazenamento'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: const TextStyle(color: AppColors.textTertiary, fontSize: 12),
               ),
+              onTap: () => then((c) => SongActions.move(c, container, [song])),
             ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Future<void> _pickPlaylist(BuildContext context, WidgetRef ref) async {
-    final playlists = ref.read(playlistProvider).valueOrNull ?? const [];
-    if (playlists.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Crie uma playlist primeiro na aba Playlists.')),
-      );
-      return;
-    }
-    await showModalBottomSheet(
-      context: context,
-      builder: (ctx) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            for (final p in playlists)
-              ListTile(
-                leading: const Icon(Icons.queue_music_rounded),
-                title: Text(p.name),
-                subtitle: Text('${p.songCount} músicas'),
-                onTap: () {
-                  if (!p.songIds.contains(song.id)) {
-                    ref.read(playlistProvider.notifier).addSongToPlaylist(p.id, song.id);
-                  }
-                  Navigator.pop(ctx);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Adicionada em "${p.name}"')),
-                  );
-                },
-              ),
+            ListTile(
+              leading: const Icon(Icons.delete_outline_rounded, color: AppColors.error),
+              title: const Text('Excluir do aparelho', style: TextStyle(color: AppColors.error)),
+              onTap: () => then((c) => SongActions.delete(c, container, [song])),
+            ),
           ],
         ),
       ),

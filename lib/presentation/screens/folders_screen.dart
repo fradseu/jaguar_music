@@ -59,7 +59,7 @@ class FoldersScreen extends ConsumerWidget {
                 builder: (_) => SongCollectionScreen(
                   title: f.name,
                   subtitle: f.displayPath,
-                  songs: lib!.songsInFolder(f.path),
+                  select: (l) => l.songsInFolder(f.path),
                 ),
               )),
             ),
