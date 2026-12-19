@@ -60,6 +60,7 @@ class FoldersScreen extends ConsumerWidget {
                   title: f.name,
                   subtitle: f.displayPath,
                   select: (l) => l.songsInFolder(f.path),
+                  orderKey: 'folder:${f.path}',
                 ),
               )),
             ),

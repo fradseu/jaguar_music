@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jaguar_music/core/utils/library_utils.dart';
 import 'package:jaguar_music/core/utils/version_utils.dart';
 import 'package:jaguar_music/data/models/song_model.dart';
+import 'package:jaguar_music/domain/notifiers/custom_order_notifier.dart';
 import 'package:jaguar_music/domain/notifiers/playlist_notifier.dart';
 import 'package:jaguar_music/domain/services/update_service.dart';
 
@@ -128,6 +129,19 @@ void main() {
 
     test('nova pasta fica dentro de Music e sem caracteres inválidos', () {
       expect(FolderUtils.newFolderUnderMusic(' Forró/Antigo '), 'Music/Forró_Antigo/');
+    });
+  });
+
+  group('applyCustomOrder', () {
+    final songs = [song(1, 'A', '/m/a.mp3'), song(2, 'B', '/m/b.mp3'), song(3, 'C', '/m/c.mp3')];
+    List<int> ids(List<SongModel> l) => [for (final s in l) s.id];
+
+    test('sem ordem salva mantém a original', () {
+      expect(ids(applyCustomOrder(songs, null)), [1, 2, 3]);
+    });
+
+    test('segue a ordem salva, ignora excluídas e põe novas no fim', () {
+      expect(ids(applyCustomOrder(songs, [3, 99, 1])), [3, 1, 2]);
     });
   });
 }

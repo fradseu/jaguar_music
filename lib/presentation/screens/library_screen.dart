@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../domain/notifiers/custom_order_notifier.dart';
 import '../../domain/notifiers/library_notifier.dart';
 import '../widgets/song_list_view.dart';
 
@@ -35,6 +36,7 @@ class LibraryScreen extends ConsumerWidget {
           onRefresh: () => ref.read(libraryProvider.notifier).scan(),
           child: SongListView(
             songs: lib.songs,
+            orderKey: 'all',
             headerTrailing: _SortButton(current: lib.sort),
             empty: _Message(
               icon: Icons.library_music_outlined,
@@ -68,7 +70,11 @@ class _SortButton extends ConsumerWidget {
       icon: const Icon(Icons.swap_vert_rounded, color: AppColors.textSecondary),
       initialValue: current,
       color: AppColors.surfaceLight,
-      onSelected: ref.read(libraryProvider.notifier).setSort,
+      onSelected: (sort) {
+        // Escolher uma ordenação desfaz a ordem arrastada à mão.
+        ref.read(customOrderProvider.notifier).clear('all');
+        ref.read(libraryProvider.notifier).setSort(sort);
+      },
       itemBuilder: (_) => [
         for (final e in _labels.entries)
           PopupMenuItem(value: e.key, child: Text(e.value)),
