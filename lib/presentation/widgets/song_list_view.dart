@@ -44,6 +44,11 @@ class _SongListViewState extends ConsumerState<SongListView> {
         : applyCustomOrder(widget.songs, orders[key]);
   }
 
+  void _startOrganizing() => setState(() {
+    _selected.clear();
+    _organizing = true;
+  });
+
   void _reorder(List<SongModel> songs, int oldIndex, int newIndex) {
     final ids = reorderList([for (final s in songs) s.id], oldIndex, newIndex);
     ref.read(customOrderProvider.notifier).setOrder(widget.orderKey!, ids);
@@ -124,6 +129,9 @@ class _SongListViewState extends ConsumerState<SongListView> {
                           ? _selected.clear()
                           : _selected.addAll(songs.map((s) => s.id));
                     }),
+                    onOrganize: widget.orderKey == null
+                        ? null
+                        : _startOrganizing,
                     onPlaylist: () => _act(SongActions.addToPlaylist),
                     onMove: () => _act(SongActions.move),
                     onDelete: () => _act(SongActions.delete),
@@ -148,14 +156,13 @@ class _SongListViewState extends ConsumerState<SongListView> {
                           ),
                           const Spacer(),
                           if (widget.orderKey != null)
-                            IconButton(
-                              tooltip: 'Organizar (arrastar)',
+                            TextButton.icon(
+                              onPressed: _startOrganizing,
                               icon: const Icon(
-                                Icons.low_priority_rounded,
-                                color: AppColors.textSecondary,
+                                Icons.drag_handle_rounded,
+                                size: 20,
                               ),
-                              onPressed: () =>
-                                  setState(() => _organizing = true),
+                              label: const Text('Organizar'),
                             ),
                           ?widget.headerTrailing,
                         ],
@@ -296,6 +303,7 @@ class _SelectionBar extends StatelessWidget {
     required this.allSelected,
     required this.onClose,
     required this.onSelectAll,
+    this.onOrganize,
     required this.onPlaylist,
     required this.onMove,
     required this.onDelete,
@@ -305,6 +313,7 @@ class _SelectionBar extends StatelessWidget {
   final bool allSelected;
   final VoidCallback onClose;
   final VoidCallback onSelectAll;
+  final VoidCallback? onOrganize;
   final VoidCallback onPlaylist;
   final VoidCallback onMove;
   final VoidCallback onDelete;
@@ -339,6 +348,12 @@ class _SelectionBar extends StatelessWidget {
             ),
             onPressed: onSelectAll,
           ),
+          if (onOrganize != null)
+            IconButton(
+              tooltip: 'Organizar (arrastar)',
+              icon: const Icon(Icons.drag_handle_rounded),
+              onPressed: onOrganize,
+            ),
           IconButton(
             tooltip: 'Adicionar à playlist',
             icon: const Icon(Icons.playlist_add_rounded),
